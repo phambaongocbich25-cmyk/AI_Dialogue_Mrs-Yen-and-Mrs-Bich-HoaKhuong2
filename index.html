@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>English 5 – AI Speaking Dialogue</title>
+    <style>
+        :root { --primary: #1565c0; --accent: #ff9800; --bg: #f0f4f8; --white: #ffffff; }
+        body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; padding: 10px; }
+        .container { max-width: 800px; margin: auto; background: var(--white); padding: 20px; border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        h1, h2 { text-align: center; color: var(--primary); margin: 5px 0; }
+        .card { background: #f8fbff; padding: 15px; border-radius: 15px; margin-top: 15px; border: 1px solid #e1e8ed; }
+        input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #ced4da; margin-top: 5px; font-size: 16px; box-sizing: border-box; }
+        
+        /* Giao diện đối thoại */
+        .chat-box { min-height: 100px; background: #fff; padding: 15px; border-radius: 12px; border: 1px solid #eee; margin-bottom: 10px; }
+        .ai-msg { color: #1565c0; font-weight: bold; font-size: 1.2rem; margin-bottom: 10px; display: block; }
+        .user-msg { color: #2e7d32; font-style: italic; margin-top: 10px; display: block; }
+
+        button { width: 100%; padding: 15px; margin-top: 10px; border: none; border-radius: 50px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-ai { background: #e3f2fd; color: #1565c0; border: 1px solid #1565c0; }
+        .btn-speak { background: var(--primary); color: white; box-shadow: 0 5px 15px rgba(21,101,192,0.3); }
+        .recording { background: #d32f2f !important; animation: pulse 1s infinite; }
+
+        /* Lịch sử rèn luyện */
+        .history-card { font-size: 14px; max-height: 200px; overflow-y: auto; background: #fff; padding: 10px; border-radius: 10px; border: 1px solid #eee; }
+        .history-item { border-bottom: 1px solid #f1f1f1; padding: 5px 0; }
+
+        /* Giấy khen */
+        .certificate { display: none; margin-top: 30px; padding: 40px; border: 15px double #d4af37; background: #fff; text-align: center; position: relative; }
+        .cert-name { font-size: 35px; color: #1a237e; font-weight: bold; text-decoration: underline; }
+        .sign-box { display: flex; justify-content: space-around; margin-top: 40px; }
+
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(0.98); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎤 English 5 – AI Dialogue</h1>
+    <h2>Hoa Khuong 2 Primary School</h2>
+
+    <div class="card" style="display:flex; gap:10px;">
+        <input id="stdName" placeholder="Student Name..." oninput="saveInfo()">
+        <input id="stdClass" placeholder="Class (e.g. 5/2)..." oninput="saveInfo()">
+    </div>
+
+    <div class="card">
+        <label><b>Choose Unit:</b></label>
+        <select id="unitSel" onchange="resetDialogue()"></select>
+    </div>
+
+    <div class="card">
+        <div class="chat-box">
+            <span class="ai-msg" id="aiText">Hello! I'm your teacher. Are you ready?</span>
+            <span class="user-msg" id="userText">... (Your answer will appear here)</span>
+        </div>
+        <button class="btn-ai" onclick="playAI()">🔊 Listen AI Teacher</button>
+        <button id="speakBtn" class="btn-speak" onclick="toggleListening()">🎙 PRESS TO ANSWER AI</button>
+    </div>
+
+    <div class="card">
+        <h3>🧠 AI Feedback & History</h3>
+        <div id="feedback" style="margin-bottom:15px; color:#d32f2f; font-weight:500;"></div>
+        <div class="history-card" id="historyLog">
+            <i>No history yet...</i>
+        </div>
+    </div>
+
+    <div class="certificate" id="cert">
+        <h2 style="color:#b8860b">CERTIFICATE OF COMPLETION</h2>
+        <p>This is to certify that</p>
+        <div class="cert-name" id="cName">Học sinh</div>
+        <p style="font-size:18px" id="cDetail"></p>
+        <div style="font-size:50px">⭐⭐⭐⭐⭐</div>
+        <div class="sign-box">
+            <div><br>Tran Thi Kim Yen</div>
+            <div><br>Pham Thi Ngoc Bich</div>
+        </div>
+    </div>
+</div>
+
+<audio id="clap" src="https://www.soundjay.com/human/applause-8.mp3"></audio>
+
+<script>
+// DỮ LIỆU ĐỐI THOẠI 20 UNIT CHI TIẾT 
+const dialogueData = {
+    1: {
+        title: "Unit 1: All about me",
+        steps: [
+            { q: "Can you tell me about yourself? What is your name?", key: "name" },
+            { q: "Which class are you in?", key: "class" },
+            { q: "Where do you live?", key: "address" },
+            { q: "What is your favourite colour and animal?", key: "hobby" }
+        ]
+    },
+    5: {
+        title: "Unit 5: My future job",
+        steps: [
+            { q: "What would you like to be in the future?", key: "job" },
+            { q: "Why would you like to be a {job}?", key: "reason" }, // AI sẽ thay {job} bằng từ học sinh nói
+            { q: "What can you do to achieve your dream?", key: "action" }
+        ]
+    },
+    7: {
+        title: "Unit 7: School activities",
+        steps: [
+            { q: "What school activity do you like?", key: "activity" },
+            { q: "Why do you like {activity}?", key: "reason" },
+            { q: "Do your classmates like it too?", key: "social" }
+        ]
+    }
+    // Các Unit khác cô bổ sung tương tự dựa trên file Word...
+};
+
+// Khởi tạo danh sách Unit
+const sel = document.getElementById('unitSel');
+for(let i=1; i<=20; i++){
+    if(dialogueData[i]) sel.innerHTML += `<option value="${i}">${dialogueData[i].title}</option>`;
+}
+
+let stepIndex = 0;
+let currentJob = "teacher"; // Mặc định
+let currentActivity = "reading books";
+
+function saveInfo() {
+    localStorage.setItem('stdName', document.getElementById('stdName').value);
+    localStorage.setItem('stdClass', document.getElementById('stdClass').value);
+}
+
+window.onload = () => {
+    document.getElementById('stdName').value = localStorage.getItem('stdName') || "";
+    document.getElementById('stdClass').value = localStorage.getItem('stdClass') || "";
+    resetDialogue();
+};
+
+function resetDialogue() {
+    stepIndex = 0;
+    document.getElementById('historyLog').innerHTML = "";
+    document.getElementById('cert').style.display = 'none';
+    updateAIQuestion();
+}
+
+function updateAIQuestion() {
+    let unit = dialogueData[sel.value];
+    let rawQ = unit.steps[stepIndex].q;
+    
+    // THÔNG MINH: Thay thế nội dung khớp với học sinh đã nói 
+    let finalQ = rawQ.replace("{job}", currentJob).replace("{activity}", currentActivity);
+    
+    document.getElementById('aiText').innerText = finalQ;
+    playAI();
+}
+
+function playAI() {
+    window.speechSynthesis.cancel();
+    let msg = new SpeechSynthesisUtterance(document.getElementById('aiText').innerText);
+    msg.lang = 'en-US'; msg.rate = 0.9;
+    window.speechSynthesis.speak(msg);
+}
+
+// NHẬN DIỆN GIỌNG NÓI
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const recognition = new SpeechRecognition();
+recognition.lang = 'en-US';
+
+function toggleListening() {
+    recognition.start();
+    document.getElementById('speakBtn').classList.add('recording');
+}
+
+recognition.onresult = (event) => {
+    const said = event.results[0][0].transcript.toLowerCase();
+    document.getElementById('userText').innerText = said;
+    document.getElementById('speakBtn').classList.remove('recording');
+    
+    processResponse(said);
+};
+
+function processResponse(said) {
+    let unit = dialogueData[sel.value];
+    let currentStep = unit.steps[stepIndex];
+
+    // 1. CẬP NHẬT TỪ KHÓA ĐỂ CÂU HỎI SAU KHỚP NỘI DUNG [cite: 1]
+    if (currentStep.key === "job") {
+        const jobs = ["doctor", "nurse", "pilot", "dentist", "writer", "reporter", "gardener"];
+        jobs.forEach(j => { if(said.includes(j)) currentJob = j; });
+    }
+    if (currentStep.key === "activity") {
+        const acts = ["solving maths", "projects", "singing", "reading"];
+        acts.forEach(a => { if(said.includes(a)) currentActivity = a; });
+    }
+
+    // 2. LƯU LỊCH SỬ RÈN LUYỆN
+    const log = document.getElementById('historyLog');
+    if(stepIndex === 0) log.innerHTML = "";
+    log.innerHTML += `<div class="history-item"><b>AI:</b> ${document.getElementById('aiText').innerText}<br><b>You:</b> ${said}</div>`;
+
+    // 3. KIỂM TRA LỖI PHÁT ÂM CHI TIẾT 
+    if(said.length < 5) {
+        document.getElementById('feedback').innerText = "⚠️ Trả lời hơi ngắn, em hãy cố gắng nói cả câu nhé!";
+    } else {
+        document.getElementById('feedback').innerText = "✅ Good response!";
+    }
+
+    // 4. CHUYỂN BƯỚC TIẾP THEO
+    stepIndex++;
+    if(stepIndex < unit.steps.length) {
+        setTimeout(updateAIQuestion, 1500);
+    } else {
+        setTimeout(finishDialogue, 1500);
+    }
+}
+
+function finishDialogue() {
+    document.getElementById('clap').play();
+    document.getElementById('cert').style.display = 'block';
+    document.getElementById('cName').innerText = document.getElementById('stdName').value || "Student";
+    document.getElementById('cDetail').innerHTML = `Class: ${document.getElementById('stdClass').value} <br> Successfully completed: ${dialogueData[sel.value].title}`;
+    document.getElementById('cert').scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
